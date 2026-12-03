@@ -469,17 +469,40 @@ async function removeFamily(id){
   if(!confirm("Retirer "+families[id].child+" et désactiver son invitation ?"))return;
   await update(path(""),{["families/"+id]:null,["contacts/"+id]:null,["tickets/"+contacts[id].ticket]:null});
 }
+function mergeRoster(current, rows, orgaPhone){
+  const event = current || {};
+  const nameKey = value => String(value || "").trim().normalize("NFC").toLocaleLowerCase("fr");
+  const existing = Object.entries(event.families || {});
+  const seen = new Set();
+  for(const row of rows){
+    const key = nameKey(row.child);
+    const matches = existing.filter(([, family]) => nameKey(family.child) === key);
+    const sameParent = matches.filter(([id]) => nameKey(event.contacts?.[id]?.parent) === nameKey(row.parent));
+    const candidates = sameParent.length ? sameParent : matches;
+    if(candidates.length > 1 || (candidates.length && !sameParent.length)){
+      throw Error("Vérifie le prénom et le parent pour " + row.child + " avant l’import.");
+    }
+    const identity = JSON.stringify([key, nameKey(row.parent)]);
+    if(seen.has(identity))throw Error("La famille de " + row.child + " figure deux fois dans le fichier.");
+    seen.add(identity);
+    if(candidates.length){
+      const id = candidates[0][0];
+      event.contacts[id].phone = row.phone;
+    }else{
+      insertFamily(event,row);
+    }
+  }
+  if(!event.meta)event.meta = {...defaultMeta, orgaPhone:orgaPhone || ""};
+  return event;
+}
 async function importRoster(file){
   if(!file)return;
-  const data=JSON.parse(await file.text()); const rows=data.contacts.map(makeFamily);
-  if(!rows.length)throw Error("La liste est vide.");
-  const result=await runTransaction(path(""),current=>{
-    if(current?.families)return;
-    const event=current||{};event.meta={...defaultMeta,...event.meta,orgaPhone:data.orgaPhone||event.meta?.orgaPhone||""};
-    rows.forEach(f=>insertFamily(event,f));return event;
-  },{applyLocally:false});
-  if(!result.committed)throw Error("L’import initial est disponible quand la liste est vide.");
-  status("Liste importée");
+  const data = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+  if(!Array.isArray(data.contacts) || !data.contacts.length)throw Error("Le fichier doit contenir une liste de contacts.");
+  const rows = data.contacts.map(makeFamily);
+  await runTransaction(path(""), current => mergeRoster(current, rows, data.orgaPhone), {applyLocally:false});
+  status("Numéros des invités enregistrés");
+  alert("Import terminé · " + rows.length + " famille(s) traitée(s).");
 }
 function saveEventMeta(field){
   const key={"input-title":"title","input-subtitle":"subtitle","input-orga-phone":"orgaPhone"}[field.id];
