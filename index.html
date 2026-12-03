@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Covoiturage Anniversaire</title>
+  <style>
+    :root {
+      --primary: #4f46e5;
+      --primary-light: #eef2ff;
+      --success: #16a34a;
+      --success-light: #dcfce7;
+      --warning: #d97706;
+      --warning-light: #fef3c7;
+      --gray-bg: #f8fafc;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+    }
+
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--gray-bg); color: var(--text); padding-bottom: 40px; }
+
+    header {
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      color: white;
+      padding: 20px 16px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.4rem; }
+    header p { margin: 0; font-size: 0.9rem; opacity: 0.92; }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,0.18);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      margin-top: 8px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+
+    .tabs {
+      display: flex;
+      background: white;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .tab {
+      flex: 1;
+      padding: 14px 8px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border: none;
+      background: none;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+    }
+    .tab.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+
+    .container { max-width: 680px; margin: 0 auto; padding: 16px; }
+
+    .summary-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: white;
+      padding: 12px 8px;
+      border-radius: 12px;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .stat-num { font-size: 1.3rem; font-weight: 700; color: var(--primary); }
+    .stat-label { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+    .card {
+      background: white;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .child-name { font-size: 1.1rem; font-weight: 700; }
+    .parent-info { font-size: 0.85rem; color: var(--muted); }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-pending { background: #f1f5f9; color: #475569; }
+    .badge-driver { background: var(--success-light); color: var(--success); }
+    .badge-passenger { background: var(--warning-light); color: var(--warning); }
+    .badge-none { background: #fee2e2; color: #b91c1c; }
+
+    .details-box {
+      background: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      margin: 10px 0;
+      line-height: 1.45;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      width: 100%;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
+    .btn-sms { background: #0ea5e9; color: white; }
+    .btn-wa { background: #22c55e; color: white; }
+
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+      display: none; align-items: flex-end; justify-content: center; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: white; width: 100%; max-width: 600px;
+      border-radius: 20px 20px 0 0; padding: 20px;
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal h2 { margin: 0 0 12px; font-size: 1.2rem; }
+
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; }
+    select, input[type="text"], input[type="tel"] {
+      width: 100%; padding: 11px; border-radius: 10px;
+      border: 1px solid #cbd5e1; font-size: 0.95rem;
+    }
+
+    .radio-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .radio-btn {
+      padding: 12px; border: 2px solid var(--border); border-radius: 10px;
+      text-align: left; background: white; font-weight: 600; cursor: pointer;
+    }
+    .radio-btn.selected { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+
+    .confirm-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+  [hidden]{display:none!important} #login input{display:block;width:100%;margin:.5rem 0;padding:.65rem} .tabs[hidden]{display:none} </style>
+</head>
+<body>
+
+  <header>
+    <h1 id="eventTitle">🎂 Covoiturage Anniversaire</h1>
+    <p id="eventSubtitle">Organisation des trajets</p>
+    <div class="live-pill"><span class="dot" id="sync-dot"></span> <span id="sync-status">Connexion à Firebase…</span></div>
+  </header>
+
+  <form class="container" id="login" hidden><div class="card"><h2>Espace organisatrice</h2><label>Adresse e-mail<input id="email" type="email" autocomplete="username" required></label><label>Mot de passe<input id="password" type="password" autocomplete="current-password" required></label><button class="btn btn-primary">Se connecter</button></div></form>
+  <div class="tabs" hidden>
+    <button class="tab active" onclick="switchTab('covoit')">🚗 Covoiturage</button>
+    <button class="tab" onclick="switchTab('invites')">📱 Invités & SMS</button>
+    <button class="tab" onclick="switchTab('admin')">📋 Suivi Orga</button>
+  </div>
+
+  <!-- ONGLET 1 : COVOITURAGE -->
+  <div hidden id="tab-covoit" class="container">
+    <div class="summary-bar">
+      <div class="stat-card">
+        <div class="stat-num" id="stat-drivers">0</div>
+        <div class="stat-label">Voitures dispo</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="stat-seats">0</div>
+        <div class="stat-label">Places proposées</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="stat-passengers">0</div>
+        <div class="stat-label">Demandes de place</div>
+      </div>
+    </div>
+
+    <div id="families-list"></div>
+  </div>
+
+  <!-- ONGLET 2 : GESTION INVITES & ENVOI SMS -->
+  <div id="tab-invites" class="container" style="display:none;">
+    <div class="card">
+      <h3 style="margin-top:0;">⚙️ Infos de l'anniversaire & Organisateur</h3>
+      <div class="form-group">
+        <label>Titre / Prénom & Date</label>
+        <input type="text" id="input-title" />
+      </div>
+      <div class="form-group">
+        <label>Lieu / Horaires</label>
+        <input type="text" id="input-subtitle" />
+      </div>
+      <div class="form-group">
+        <label>Votre téléphone (partagé avec les invités)</label>
+        <input type="tel" id="input-orga-phone" />
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">➕ Ajouter une famille</h3>
+      <div class="form-group">
+        <label>Prénom de l'enfant</label>
+        <input type="text" id="new-child" placeholder="Ex: Léo" />
+      </div>
+      <div class="form-group">
+        <label>Nom du parent</label>
+        <input type="text" id="new-parent" placeholder="Ex: Maman Léo" />
+      </div>
+      <div class="form-group">
+        <label>Numéro de téléphone</label>
+        <input type="tel" id="new-phone" placeholder="Ex: 06 12 34 56 78" />
+      </div>
+      <button class="btn btn-primary" onclick="addFamily()">Ajouter à la liste</button>
+    </div>
+
+    <div class="card"><label>Importer la liste privée des invités <input type="file" id="import-file" accept=".json,application/json"></label></div><button class="btn btn-outline" onclick="logout()">Se déconnecter</button><div id="sms-list"></div>
+  </div>
+
+  <!-- ONGLET 3 : SUIVI ORGANISATEUR -->
+  <div id="tab-admin" class="container" style="display:none;">
+    <div class="card">
+      <h3 style="margin-top:0;">📊 Récapitulatif en temps réel</h3>
+      <p style="font-size:0.88rem;color:var(--muted);">
+        Toutes les réponses enregistrées par les parents sur leur téléphone apparaissent automatiquement ici et dans l'onglet Covoiturage.
+      </p>
+      <div id="admin-recap-text" class="details-box" style="white-space:pre-line;"></div>
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="copyRecap()">📋 Copier le récapitulatif</button>
+        <button class="btn btn-primary" onclick="location.reload()">🔄 Actualiser</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE FORMULAIRE PARENT -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <h2 id="modalTitle">Réponse pour ...</h2>
+      <input type="hidden" id="edit-index" />
+
+      <div class="form-group">
+        <label>Souhaitez-vous participer au covoiturage ?</label>
+        <div class="radio-grid">
+          <button type="button" class="radio-btn" data-role="driver" onclick="selectRole('driver')">
+            🚗 Oui, je propose des places (Conducteur)
+          </button>
+          <button type="button" class="radio-btn" data-role="passenger" onclick="selectRole('passenger')">
+            🙋 Oui, je cherche une place (Passager)
+          </button>
+          <button type="button" class="radio-btn" data-role="none" onclick="selectRole('none')">
+            ❌ Non, pas besoin de covoiturage
+          </button>
+        </div>
+      </div>
+
+      <div id="trip-fields" style="display:none;">
+        <div class="form-group">
+          <label>Quel(s) trajet(s) ?</label>
+          <select id="edit-trip">
+            <option value="Aller ET Retour">Aller ET Retour</option>
+            <option value="Aller uniquement">Aller uniquement</option>
+            <option value="Retour uniquement">Retour uniquement</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="seats-group">
+          <label>Nombre de places enfants disponibles (hors conducteur)</label>
+          <select id="edit-seats">
+            <option value="1">1 place</option>
+            <option value="2">2 places</option>
+            <option value="3" selected>3 places</option>
+            <option value="4">4 places ou plus</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="driver-choice-group" style="display:none;">
+          <label>Choisir un conducteur disponible (optionnel)</label>
+          <select id="edit-driver-assigned"></select>
+        </div>
+
+        <div class="form-group">
+          <label>Quartier de départ et équipement (visible des familles invitées)</label>
+          <input type="text" id="edit-note" placeholder="Ex: Le Vésinet centre, 1 rehausseur dispo" />
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-outline" onclick="closeModal()">Annuler</button>
+        <button type="button" class="btn btn-primary" onclick="saveFamilyResponse()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE DE CONFIRMATION + NOTIFICATION ORGANISATEUR -->
+  <div class="modal-backdrop" id="confirmModalBackdrop">
+    <div class="modal">
+      <h2>✅ Réponse enregistrée en direct !</h2>
+      <p style="font-size:0.9rem;color:var(--muted);margin-top:0;">
+        Votre choix est déjà visible par tous les parents sur le site. Vous pouvez aussi prévenir l'organisateur par SMS ou WhatsApp :
+      </p>
+      <div class="confirm-box" id="confirm-summary"></div>
+      <div class="btn-row" style="flex-direction:column;">
+        <a id="send-orga-wa" class="btn btn-wa" href="#" target="_blank">📲 Prévenir par WhatsApp</a>
+        <a id="send-orga-sms" class="btn btn-sms" href="#">💬 Prévenir par SMS</a>
+        <button type="button" class="btn btn-outline" onclick="closeConfirmModal()">Terminer</button>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {getAuth, signInAnonymously, signInWithEmailAndPassword, signOut} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {getDatabase, ref, set, update, get, onValue, runTransaction} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+const app = initializeApp({
+  apiKey:"AIzaSyB4Wdj16H6fHHXyfPv5Inmaq87YSFQVN3E",
+  authDomain:"covoit-anniversaire.firebaseapp.com",
+  databaseURL:"https://covoit-anniversaire-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:"covoit-anniversaire", storageBucket:"covoit-anniversaire.firebasestorage.app",
+  messagingSenderId:"508915537414", appId:"1:508915537414:web:4d044a3819bcca709dd587",
+  measurementId:"G-H9HG3P93VT"
+});
+const auth = getAuth(app), db = getDatabase(app);
+const el = id => document.getElementById(id);
+const params = new URLSearchParams(location.hash.slice(1));
+const invited = params.has("invite") || params.has("event");
+const defaultMeta = {title:"🎂 Covoiturage anniversaire",subtitle:"Organisation des trajets",orgaPhone:""};
+let owner, myFamily, currentRole, families = {}, contacts = {}, meta = {...defaultMeta};
+const path = sub => ref(db, "events/" + owner + (sub ? "/" + sub : ""));
+const token = () => crypto.randomUUID().replaceAll("-","");
+const linked = (value, target) => { if(document.activeElement !== el(target)) el(target).value = value; };
+function status(message){ el("sync-status").textContent = message; }
+function fail(error){ return error?.code ? "Action impossible (" + error.code + ")." : (error?.message || "Connexion impossible."); }
+function showTab(name){
+  ["covoit","invites","admin"].forEach((tab,i)=>{
+    el("tab-"+tab).style.display = tab===name ? "block":"none";
+    document.querySelectorAll(".tab")[i].classList.toggle("active",tab===name);
+  });
+}
+function item(tag,text,cls){
+  const n=document.createElement(tag); n.textContent=text; if(cls)n.className=cls; return n;
+}
+function button(text,action){
+  const n=item("button",text,"btn btn-outline"); n.onclick=action; return n;
+}
+function contactLink(text,number,msg,wa){
+  const numberOnly=number.replace(/[^0-9+]/g,"");
+  const a=item("a",text,wa?"btn btn-wa":"btn btn-sms");
+  a.href=(wa?"https://wa.me/"+numberOnly.replace(/^0/,"33").replace(/^\+/,"")+"?text=":"sms:"+numberOnly+"?body=")+encodeURIComponent(msg);
+  return a;
+}
+function description(f){
+  const r=f.response;
+  if(!r)return "En attente";
+  if(r.role==="none")return "Pas besoin de covoiturage";
+  const label=r.role==="driver" ? "Conducteur · "+r.seats+" place(s)" : "Cherche une place";
+  const driver=families[r.driverAssigned];
+  return [label,r.trip,driver ? "Avec la famille de "+driver.child:"",r.note].filter(Boolean).join(" · ");
+}
+function render(){
+  el("eventTitle").textContent=meta.title; el("eventSubtitle").textContent=meta.subtitle;
+  linked(meta.title,"input-title"); linked(meta.subtitle,"input-subtitle"); linked(meta.orgaPhone,"input-orga-phone");
+  const list=el("families-list"),sms=el("sms-list"); list.replaceChildren(); sms.replaceChildren();
+  let drivers=0,seats=0,passengers=0;
+  const recap=[];
+  for(const [id,f] of Object.entries(families)){
+    const c=contacts[id],r=f.response;
+    if(r?.role==="driver"){drivers++;seats+=r.seats;}
+    if(r?.role==="passenger")passengers++;
+    const card=item("div","","card"); card.append(item("strong",f.child,"child-name"),item("p",description(f)));
+    if(!invited || myFamily===id)card.append(button(r?"Modifier la réponse":"Répondre pour "+f.child,()=>openModal(id)));
+    list.append(card); recap.push(f.child+" · "+description(f));
+    if(!invited && c){
+      const label=c.parent || f.child;
+      const link=new URL(location.href);link.hash=new URLSearchParams({event:owner,invite:c.ticket});
+      const msg="Bonjour "+label+", voici le lien personnel pour le covoiturage de "+f.child+" : "+link.href;
+      const box=item("div","","card");box.append(item("strong",label),item("p",c.phone));
+      box.append(contactLink("SMS",c.phone,msg,false),contactLink("WhatsApp",c.phone,msg,true),
+        button("Copier le lien",()=>navigator.clipboard.writeText(link.href).then(()=>status("Invitation copiée")).catch(e=>alert(fail(e)))),
+        button("Retirer",()=>removeFamily(id)));sms.append(box);
+    }
+  }
+  if(!list.children.length && !invited) list.append(item("p","Ajoute ou importe tes familles dans « Invités & SMS ».","card"));
+  el("stat-drivers").textContent=drivers;el("stat-seats").textContent=seats;el("stat-passengers").textContent=passengers;
+  el("admin-recap-text").textContent=recap.join("\n");
+}
+function selectRole(role){
+  currentRole=role; document.querySelectorAll("[data-role]").forEach(b=>b.classList.toggle("selected",b.dataset.role===role));
+  el("trip-fields").style.display=role==="none"?"none":"block";
+  el("seats-group").style.display=role==="driver"?"block":"none";
+  el("driver-choice-group").style.display=role==="passenger"?"block":"none";
+}
+function openModal(id){
+  const f=families[id],r=f.response || {};
+  el("edit-index").value=id;el("modalTitle").textContent="Réponse pour "+f.child;
+  el("edit-trip").value=r.trip||"Aller ET Retour";el("edit-seats").value=r.seats||1;
+  el("edit-note").value=r.note||"";el("edit-note").maxLength=400;
+  const choice=el("edit-driver-assigned");choice.replaceChildren(new Option("Pas encore choisi",""));
+  for(const [k,v] of Object.entries(families)) if(k!==id && v.response?.role==="driver")choice.add(new Option(v.child+" · "+v.response.trip,k));
+  choice.value=r.driverAssigned||"";selectRole(r.role||"driver");el("modalBackdrop").classList.add("open");
+}
+const closeModal=()=>el("modalBackdrop").classList.remove("open");
+const closeConfirmModal=()=>el("confirmModalBackdrop").classList.remove("open");
+async function saveFamilyResponse(){
+  const id=el("edit-index").value;
+  const response={role:currentRole,trip:el("edit-trip").value,seats:currentRole==="driver"?Number(el("edit-seats").value):0,
+    note:currentRole==="none"?"":el("edit-note").value.trim(),driverAssigned:currentRole==="passenger"?el("edit-driver-assigned").value:""};
+  await set(path("families/"+id+"/response"),response);closeModal();
+  const msg=families[id].child+" · "+description({response});
+  el("confirm-summary").textContent=msg;
+  for(const [id,wa] of [["send-orga-wa",true],["send-orga-sms",false]]){
+    const a=el(id);a.hidden=!meta.orgaPhone;a.href=contactLink("",meta.orgaPhone,msg,wa).href;
+  }
+  el("confirmModalBackdrop").classList.add("open");
+}
+function makeFamily(person){
+  const child=String(person.child||"").trim(),phone=String(person.phone||"").replace(/\s/g,"");
+  if(!child || !/^\+?[0-9]{7,15}$/.test(phone))throw Error("Prénom et numéro de téléphone valide requis.");
+  return {id:token(),ticket:token(),child,parent:String(person.parent||child),phone};
+}
+function insertFamily(data,f){
+  (data.families??={})[f.id]={child:f.child};
+  (data.contacts??={})[f.id]={parent:f.parent,phone:f.phone,ticket:f.ticket};
+  (data.tickets??={})[f.ticket]=f.id;
+}
+async function addFamily(){
+  const f=makeFamily({child:el("new-child").value,parent:el("new-parent").value,phone:el("new-phone").value});
+  await update(path(""),{["families/"+f.id]:{child:f.child},["contacts/"+f.id]:{parent:f.parent,phone:f.phone,ticket:f.ticket},["tickets/"+f.ticket]:f.id});
+  for(const id of ["new-child","new-parent","new-phone"])el(id).value="";
+}
+async function removeFamily(id){
+  if(!confirm("Retirer "+families[id].child+" et désactiver son invitation ?"))return;
+  await update(path(""),{["families/"+id]:null,["contacts/"+id]:null,["tickets/"+contacts[id].ticket]:null});
+}
+async function importRoster(file){
+  if(!file)return;
+  const data=JSON.parse(await file.text()); const rows=data.contacts.map(makeFamily);
+  if(!rows.length)throw Error("La liste est vide.");
+  const result=await runTransaction(path(""),current=>{
+    if(current?.families)return;
+    const event=current||{};event.meta={...defaultMeta,...event.meta,orgaPhone:data.orgaPhone||event.meta?.orgaPhone||""};
+    rows.forEach(f=>insertFamily(event,f));return event;
+  },{applyLocally:false});
+  if(!result.committed)throw Error("L’import initial est disponible quand la liste est vide.");
+  status("Liste importée");
+}
+function saveEventMeta(field){
+  const key={"input-title":"title","input-subtitle":"subtitle","input-orga-phone":"orgaPhone"}[field.id];
+  return set(path("meta/"+key),field.value.trim());
+}
+function accessError(e){
+  el("tab-covoit").hidden=true;document.querySelector(".tabs").hidden=true;
+  el("tab-invites").style.display="none";el("tab-admin").style.display="none";closeModal();closeConfirmModal();
+  families={};contacts={};meta={...defaultMeta};render();status("Accès indisponible. "+fail(e));
+}
+async function start(user){
+  owner=invited?params.get("event"):user.uid;
+  if(invited){
+    const ticket=params.get("invite");
+    if(!/^[a-zA-Z0-9_-]{1,128}$/.test(owner||"") || !/^[a-f0-9]{32}$/.test(ticket||"")) throw Error("Invitation incomplète.");
+    const lookup=await get(path("tickets/"+ticket));if(!lookup.exists())throw Error("Invitation expirée ou retirée.");
+    myFamily=lookup.val();await set(path("members/"+user.uid),ticket);
+  }
+  el("login").hidden=true;
+  function show(){
+    el("tab-covoit").hidden=false;document.querySelector(".tabs").hidden=invited;render();
+  }
+  if(invited){
+    onValue(path("meta"),s=>{meta={...defaultMeta,...s.val()};render();},accessError);
+    onValue(path("families"),s=>{families=s.val()||{};show();},accessError);
+  }else{
+    onValue(path(""),s=>{const data=s.val()||{};meta={...defaultMeta,...data.meta};families=data.families||{};contacts=data.contacts||{};show();},accessError);
+  }
+  onValue(ref(db,".info/connected"),s=>status(s.val()?"Connecté à Firebase":"Connexion en cours…"));
+}
+el("login").onsubmit=async e=>{
+  e.preventDefault();
+  try{const cred=await signInWithEmailAndPassword(auth,el("email").value.trim(),el("password").value);el("password").value="";await start(cred.user);}
+  catch(err){status("Connexion refusée. "+fail(err));}
+};
+el("import-file").onchange=async e=>{try{await importRoster(e.target.files[0]);}catch(err){alert(fail(err));}e.target.value="";};
+for(const id of ["input-title","input-subtitle","input-orga-phone"]){
+  el(id).onchange=e=>saveEventMeta(e.target).catch(err=>alert(fail(err)));
+}
+const actions={switchTab:showTab,openModal,closeModal,closeConfirmModal,selectRole,saveFamilyResponse,addFamily,
+  copyRecap:async()=>{await navigator.clipboard.writeText(el("admin-recap-text").textContent);status("Récapitulatif copié");},
+  logout:async()=>{await signOut(auth);location.reload();}};
+for(const [name,fn] of Object.entries(actions))window[name]=(...args)=>Promise.resolve().then(()=>fn(...args)).catch(e=>alert(fail(e)));
+try{
+  await auth.authStateReady();
+  if(invited){const user=auth.currentUser || (await signInAnonymously(auth)).user;await start(user);}
+  else if(auth.currentUser && !auth.currentUser.isAnonymous)await start(auth.currentUser);
+  else{el("login").hidden=false;status("Connexion organisatrice");}
+}catch(e){accessError(e);}
+</script></body></html>
